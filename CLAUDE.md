@@ -67,10 +67,11 @@ Guardrails are **harm-reduction nudges**, not protection:
 
 ## Stack
 
-See [docs/STACK.md](docs/STACK.md) for detailed technical stack decisions and rationale.
+See @docs/STACK.md for detailed technical stack decisions and rationale.
 
 **TL;DR:**
 - Node.js (LTS) + pnpm + TypeScript
+- tRPC for API (end-to-end type safety)
 - SST v3 for infrastructure on AWS
 - Aurora Serverless v2 (Postgres) + RDS Proxy
 - Next.js (React) for web UI
