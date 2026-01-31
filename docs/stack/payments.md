@@ -1,76 +1,25 @@
-# Donations & Sustainability
+# Payments
 
-**Decision:** Platform donations via Stripe. No subscriptions, no paywalls, no complex billing.
+**Decision:** Stripe Checkout for one-time platform donations. No subscriptions, no workspace billing.
 
-## Revenue Model
+See [@docs/PRODUCT.md](../PRODUCT.md) for the product rationale behind the donation-based revenue model.
 
-**Platform is free for all workspaces.** Revenue comes from:
+## Technical Overview
 
-1. **Individual donations** - Tech workers, allies, supporters donate to sustain the platform
-2. **Philanthropic donations** - Grants, foundations, one-time large donations
-3. **(Post-MVP) Workspace donations** - Organizers can donate on behalf of their workspace to support mutual aid
+**Use case:** Accept one-time donations to sustain the platform
 
-## Philosophy
+**Technology:** Stripe Checkout (not Stripe Billing, not custom integration)
 
-### Key principles
+**Why Stripe Checkout:**
+- Pre-built, PCI-compliant payment UI (no custom card forms)
+- Handles success/cancel redirects, webhooks for payment confirmation
+- Simple integration (create session, redirect user, handle webhook)
+- Well-documented, battle-tested
 
-- **Free at point of use:** No paywalls, no subscription tiers, no "freemium" upsells
-- **Transparent costs:** Show actual platform costs so donors understand where money goes
-- **Subsidize organizing:** Platform exists to reduce organizer friction, not extract value
-- **Simplicity:** Just donate if you want to support the work
-- **Sustainability:** Target $5k/month to pay maintainer + cover infrastructure
-
-### Why No Cost Tracking Per Workspace
-
-**Previous approach (rejected):**
-- Track SMS/email costs per workspace
-- Show "you've incurred $12.50 in costs"
-- Soft-ask donations when costs exceed donations
-
-**Why we dropped this:**
-- Creates guilt/obligation ("we're costing the platform money")
-- Discourages usage ("should I send this announcement?")
-- Complex to implement (cost tracking, quota management)
-- **SMS is no longer a significant cost** (only used for signup verification, ~$0.0079 per volunteer one-time)
-
-**New approach:**
-- All workspaces are free (no cost tracking, no guilt)
-- Platform donations fund infrastructure + mutual aid subsidies
-- Transparent about actual costs: "Platform costs ~$100/month to run, donations help us sustain and grow"
-
-## Actual Platform Costs
-
-### Fixed costs (monthly)
-
-- Aurora Serverless v2: $54/month
-- Neon (PR preview databases): $19/month
-- Twilio (phone number for verification SMS): $1/month
-- **Total fixed: $74/month**
-
-### Variable costs (per user growth)
-
-- Verification SMS: $0.0079 per new volunteer (one-time)
-- Email: ~$0 (SES free tier covers 62,000 emails/month)
-- Web push notifications: $0
-- S3 storage: <$5/month
-
-**At 1,000 new volunteers/month:**
-- SMS verification: $7.90/month
-- **Total variable: ~$8/month**
-
-**Total platform cost at moderate scale: ~$82/month**
-
-### To sustain full-time development
-
-**Target revenue: $5,000/month**
-- Infrastructure: $82/month
-- Maintainer salary: $4,918/month
-
-**How to get there:**
-- 50 donors at $100/month = $5,000
-- OR 100 donors at $50/month = $5,000
-- OR 200 donors at $25/month = $5,000
-- OR mix of individual + philanthropic donations
+**Alternatives considered:**
+- **Stripe Billing:** Overkill for simple one-time donations, designed for SaaS subscriptions
+- **PayPal:** Worse UX, more complicated refunds, less reliable webhooks
+- **Crypto payments:** Too volatile, poor UX, adds compliance complexity
 
 ## Database Schema
 
@@ -255,90 +204,33 @@ export default function DonatePage() {
 }
 ```
 
-## Growth Projections
-
-### Scenario: 1,000 total volunteers across all workspaces
-
-**Monthly costs:**
-- Infrastructure (fixed): $74
-- Verification SMS (100 new volunteers/month): $0.79
-- Email (negligible, free tier): $0
-- Web push (free): $0
-- **Total: ~$75/month**
-
-**Revenue needed for sustainability:**
-- Infrastructure: $75/month
-- Full-time maintainer: $5,000/month
-- **Target: $5,075/month**
-
-**Donor mix to achieve $5k/month:**
-- 25 donors at $100/month = $2,500
-- 50 donors at $50/month = $2,500
-- **Total: 75 donors = $5,000/month**
-
-OR:
-- 10 philanthropic donors at $200/month = $2,000
-- 120 individual donors at $25/month = $3,000
-- **Total: 130 donors = $5,000/month**
-
-### Why This is Achievable
-
-**Tech worker donors:**
-- One good conference talk / blog post about the platform
-- "I spend $100/month on Spotify, I can support organizing infrastructure"
-- Tax-deductible (if we get 501(c)(3) status post-MVP)
-
-**Philanthropic donations:**
-- Grants from tech-focused foundations
-- One-time large donations from aligned individuals
-- Corporate matching programs
-
-**Organizer donations:**
-- Workspaces that have budget can donate to sustain the platform
-- "We saved $500 not paying for commercial tools, we can donate $50"
-
 ## Post-MVP: Recurring Donations
 
-**Stripe Checkout supports recurring payments:**
-- Monthly recurring donations ($10/month, $25/month, $100/month)
-- Better than one-time (predictable revenue)
-- Can offer "sustainer" badge/recognition for recurring donors
+**Stripe Checkout supports recurring payments via Subscription mode:**
 
-**Implementation:**
 ```ts
 // Create recurring donation checkout
 const session = await stripe.checkout.sessions.create({
   mode: 'subscription', // instead of 'payment'
   line_items: [{
-    price: 'price_recurring_25', // Stripe Price ID
+    price: 'price_recurring_25', // Stripe Price ID for $25/month plan
     quantity: 1
-  }]
+  }],
+  success_url: `${process.env.APP_URL}/donate/success?session_id={CHECKOUT_SESSION_ID}`,
+  cancel_url: `${process.env.APP_URL}/donate/cancelled`
 })
 ```
 
-## Alternatives Considered
+**Benefits:**
+- Predictable revenue
+- Lower transaction fees (2.9% + $0.30 vs 2.9% + $0.30 per transaction, but fewer transactions)
+- Customer portal for self-service cancellation (no manual refunds)
 
-### Subscription tiers / paid features
-
-- Charge for SMS notifications, advanced features, etc.
-- Rejected: Creates friction, guilt, and discourages usage
-- Web push notifications are free—no reason to charge for them
-
-### Cost tracking per workspace
-
-- Track and display "you've cost us $X"
-- Rejected: Creates guilt, discourages usage, complex to implement
-- Better to just ask for donations based on impact
-
-### Required payment for high-usage
-
-- Block access if usage exceeds donations
-- Rejected: Contradicts "accessibility-first" and "never block access"
-- Better to subsidize from general donations and grants
+**Implementation note:** Requires additional webhook handling for `customer.subscription.deleted` events.
 
 ---
 
 **Related:**
-- [Integrations](./integrations.md) for SMS and Email implementation
-- [Infrastructure](./infrastructure.md) for database schema
-- [Observability](./observability.md) for monitoring payment failures
+- [Integrations](./integrations.md) - SMS and Email costs
+- [Infrastructure](./infrastructure.md) - Database schema
+- [Observability](./observability.md) - Monitoring payment webhook failures

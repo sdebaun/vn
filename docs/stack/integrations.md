@@ -1,75 +1,64 @@
 # Integrations
 
-**Decision:** Web push notifications (primary) + SMS verification (signup) + email (fallback).
+**Decision:** Multi-channel message delivery via AWS SES (email), Twilio (SMS), Discord webhooks, and web push notifications.
 
-## MVP Notification Strategy
+See [@docs/PRODUCT.md](../PRODUCT.md) for the product rationale behind the multi-channel notification strategy.
 
-### 1. Web Push Notifications (primary) - Free
+## Technical Overview
 
-- **Use case:** All announcements, reminders, updates
-- **Cost:** $0 (uses browser Push API + FCM/APNs)
-- **Coverage:** 93% of smartphones (iOS 16.4+, all modern Android)
-- **Setup:** PWA installation during signup flow
-- **Why primary:** Instant, free, rich content (images, actions), deep linking
+**Outbound channels:**
+1. **Web push** (primary, via browser Push API)
+2. **Email** (fallback, via AWS SES)
+3. **SMS** (signup verification only, via Twilio)
+4. **Discord** (optional workspace integration, via webhooks)
 
-### 2. SMS (signup verification only) - Twilio
+**Architecture:** Outbox pattern for reliable fanout. See [@docs/stack/architecture.md](./architecture.md).
 
-- **Use case:** Phone verification during RSVP to force mobile installation
-- **Cost:** $1/month (phone number) + $0.0079 per signup
-- **One-time per volunteer:** Send verification link → user taps on phone → installs PWA → enables push
-- **After signup:** All notifications via web push (free)
+## Why These Technologies
 
-### 3. Email (fallback) - AWS SES
+### AWS SES (Email)
 
-- **Use case:** Users who deny push notifications, confirmation emails, digest updates
-- **Cost:** ~$0 (SES: $0.10 per 1000 emails, free tier covers MVP)
-- **Why fallback:** Slower than push, but universal (100% coverage)
+**Chosen over:** SendGrid, Postmark, Mailgun
 
-### 4. Discord (optional) - Webhook
+**Rationale:**
+- Already on AWS (no new vendor)
+- Generous free tier: 62,000 emails/month
+- Simple API, well-documented SDK
+- No vendor lock-in for transactional email
 
-- **Use case:** Real-time coordination for workspaces already using Discord
-- **Cost:** $0
-- **Setup:** Workspace admin provides webhook URL
+**Cost:** ~$0.10 per 1,000 emails after free tier
 
-## Rationale
+### Twilio (SMS)
 
-### Why Web Push Over SMS for Notifications
+**Chosen over:** AWS SNS
+
+**Rationale:**
+- Better deliverability for verification codes (dedicated phone number)
+- Clearer error messages for debugging
+- Simple API, well-documented
+- Worth the $2.45/month difference over SNS for better UX
 
 **Cost:**
-- Web push: $0 per notification
-- SMS: $0.0079 per notification
-- At 100 workspaces × 200 volunteers × 4 announcements/month: **$0 vs $632/month**
+- Phone number rental: $1/month
+- SMS (US): $0.0079 per message
 
-**Reliability:**
-- Both require cellular data/signal to deliver
-- Web push notifications wake device (same as SMS)
-- Both queue when offline, deliver when online
+**SNS comparison:**
+- SNS: No phone rental, but $0.00645 per SMS (slightly cheaper per message)
+- Twilio: Better deliverability, clearer errors, worth the premium for one-time verification codes
 
-**User experience:**
-- Web push: Rich notifications (title, body, image, actions), deep links to event page
-- SMS: Plain text only, no deep linking
+### Web Push (Browser Push API)
 
-**Coverage:**
-- Web push: 93% (modern smartphones)
-- SMS: 100% (any phone)
-- **Gap covered by email fallback**
+**Chosen over:** Native push providers (OneSignal, Pusher, Firebase Cloud Messaging directly)
 
-### Why SMS for Signup Verification
+**Rationale:**
+- Standard web API, no vendor lock-in
+- Works across all modern browsers (iOS 16.4+, Android Chrome/Firefox, desktop)
+- Free (no per-notification cost)
+- `web-push` npm library handles VAPID, encryption, and browser differences
 
-**Solves the cross-device problem:**
-- User RSVPs on desktop → verification SMS forces them to continue on phone → installs PWA on phone → gets notifications where they matter
+**Cost:** $0
 
-**One-time cost:**
-- $0.0079 per volunteer (not per announcement)
-- 20,000 volunteers over 2 years = $158 total (vs $15,168 for SMS announcements)
-
-**Familiar UX:**
-- Phone verification is standard (banking, social media, etc.)
-- Users understand "tap link to confirm"
-
-**Guarantees mobile installation:**
-- Can't complete RSVP without tapping SMS link on phone
-- High conversion to push notification subscription
+**Browser support:** 93% coverage (as of Jan 2025)
 
 ## SMS Verification Flow
 
@@ -355,34 +344,42 @@ export async function sendDiscordWebhook({
 }
 ```
 
-## Privacy & Consent
+## Database Schema (Integration-Related)
 
-**Phone numbers:**
-- Required for RSVP (verification purposes)
-- Used once for verification SMS
-- Not used for ongoing notifications (web push is anonymous)
-- Can be deleted after verification if user requests
+```ts
+// packages/db/schema.ts
+import { pgTable, uuid, text, timestamp, jsonb } from 'drizzle-orm/pg-core'
 
-**Push subscriptions:**
-- Stored per-device (anonymous, no PII)
-- User can revoke in browser settings anytime
-- Automatically cleaned up when subscription expires (410 error)
+// Push notification subscriptions (web push)
+export const pushSubscriptions = pgTable('push_subscriptions', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id').references(() => workspaces.id).notNull(),
+  personId: uuid('person_id').references(() => people.id).notNull(),
+  endpoint: text('endpoint').notNull(),
+  p256dh: text('p256dh').notNull(), // Encryption key
+  auth: text('auth').notNull(), // Auth secret
+  createdAt: timestamp('created_at').defaultNow().notNull()
+})
 
-**Email addresses:**
-- Required for RSVP (account identifier)
-- Used for fallback notifications if push not available
-- Used for account recovery
+// Discord workspace configuration
+export const discordIntegrations = pgTable('discord_integrations', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  workspaceId: uuid('workspace_id').references(() => workspaces.id).notNull(),
+  webhookUrl: text('webhook_url').notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull()
+})
+```
 
-## Non-MVP (deferred)
+## Non-MVP Integrations (Deferred)
 
-- **Two-way chat bridging (Discord/Matrix)** — only if we accept operating chat infrastructure + moderation
-- **WhatsApp** (constrained by platform policies, expensive)
-- **Signal** (no API, human-in-the-loop workflows only)
-- **Native mobile app** (PWA covers 93% of use cases, defer React Native unless needed)
+- **Two-way chat bridging (Discord/Matrix):** Requires chat moderation infrastructure
+- **WhatsApp:** Constrained by platform policies, expensive Business API
+- **Signal:** No official API, human-in-the-loop workflows only
+- **Native mobile app push (APNS/FCM):** PWA web push covers 93% of use cases
 
 ---
 
 **Related:**
-- [Auth & Jobs](./auth-and-jobs.md) for async fan-out implementation
-- [Payments](./payments.md) for SMS cost tracking
-- [Observability](./observability.md) for monitoring delivery failures
+- [Auth & Jobs](./auth-and-jobs.md) - Async fanout workers
+- [Architecture](./architecture.md) - Outbox pattern for reliable delivery
+- [Observability](./observability.md) - Monitoring delivery failures

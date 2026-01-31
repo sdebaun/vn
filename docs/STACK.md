@@ -35,7 +35,7 @@
 
 ### Runtime & Tooling
 
-See @docs/stack/runtime-and-tooling.md
+See @stack/runtime-and-tooling.md
 
 Node.js LTS, pnpm, TypeScript, ESLint, Prettier, vitest.
 
@@ -49,7 +49,7 @@ Node.js LTS, pnpm, TypeScript, ESLint, Prettier, vitest.
 
 ### Infrastructure
 
-See @docs/stack/infrastructure.md
+See @stack/infrastructure.md
 
 SST v3, AWS, Aurora Serverless v2 (production), Neon (PR previews), Drizzle ORM, schema migrations.
 
@@ -63,7 +63,7 @@ SST v3, AWS, Aurora Serverless v2 (production), Neon (PR previews), Drizzle ORM,
 
 ### Auth & Async Jobs
 
-See @docs/stack/auth-and-jobs.md
+See @stack/auth-and-jobs.md
 
 Better Auth (OAuth), SQS + Lambda workers, outbox pattern.
 
@@ -77,7 +77,7 @@ Better Auth (OAuth), SQS + Lambda workers, outbox pattern.
 
 ### Frontend
 
-See @docs/stack/frontend.md
+See @stack/frontend.md
 
 Next.js App Router, Playwright E2E tests, PWA strategy for mobile.
 
@@ -91,7 +91,7 @@ Next.js App Router, Playwright E2E tests, PWA strategy for mobile.
 
 ### File Storage
 
-See @docs/stack/file-storage.md
+See @stack/file-storage.md
 
 S3 with presigned URLs, two buckets (public + private), CloudFront CDN.
 
@@ -105,7 +105,7 @@ S3 with presigned URLs, two buckets (public + private), CloudFront CDN.
 
 ### Integrations
 
-See @docs/stack/integrations.md
+See @stack/integrations.md
 
 AWS SES (email), Twilio (SMS), Discord webhooks, multi-channel consent model.
 
@@ -119,7 +119,7 @@ AWS SES (email), Twilio (SMS), Discord webhooks, multi-channel consent model.
 
 ### Payments & Cost Tracking
 
-See @docs/stack/payments.md
+See @stack/payments.md
 
 Stripe Checkout (donations), per-workspace cost tracking (SMS, email), soft-ask UX.
 
@@ -133,7 +133,7 @@ Stripe Checkout (donations), per-workspace cost tracking (SMS, email), soft-ask 
 
 ### Observability
 
-See @docs/stack/observability.md
+See @stack/observability.md
 
 Pino (structured logging), Sentry (error tracking), CloudWatch (metrics + alarms).
 
@@ -148,7 +148,7 @@ Pino (structured logging), Sentry (error tracking), CloudWatch (metrics + alarms
 
 ### CI/CD
 
-See @docs/stack/cicd.md
+See @stack/cicd.md
 
 GitHub Actions, AWS OIDC (no long-lived keys), PR preview deployments, E2E tests in CI.
 
@@ -163,7 +163,7 @@ GitHub Actions, AWS OIDC (no long-lived keys), PR preview deployments, E2E tests
 
 ### Architecture & Patterns
 
-See @docs/stack/architecture.md
+See @stack/architecture.md
 
 Monorepo layout, ports & adapters, outbox pattern, API architecture, "Why not X?" rationale.
 
@@ -176,38 +176,25 @@ Monorepo layout, ports & adapters, outbox pattern, API architecture, "Why not X?
 
 ---
 
-## Philosophy & Principles
+## Design Principles
 
-### Accessibility-First
-
-- OAuth over magic links (faster, no email lag, mobile-friendly)
-- SMS for urgent updates (works on any phone, no app required)
-- Multi-channel consent (volunteers choose how to be reached)
-- SSR for RSVP links (rich preview cards increase conversion)
-- PWA over native app (no app store friction, instant updates)
-
-### Assume Compromise
-
-- No security theater: explicitly tell users this is "coordination, not secrecy"
-- OAuth is fine: we're not promising privacy
-- Cost tracking transparency: show workspaces their accumulated costs
-- Never block access: soft-ask donations, subsidize mutual aid
+Technical principles:
 
 ### Boring & Compatible
 
-- Node.js over Bun/Deno (native Lambda, largest ecosystem)
-- pnpm over Yarn (standard `node_modules`, no PnP footguns)
-- ESLint + Prettier over Biome (accessibility plugins matter)
-- Next.js over Remix (larger ecosystem, more contributors know it)
-- Drizzle over Prisma (lighter, faster, fewer opinions)
+- **Node.js over Bun/Deno:** Native Lambda support, largest ecosystem, most contributors know it
+- **pnpm over Yarn:** Standard `node_modules` (no PnP footguns), faster than npm
+- **ESLint + Prettier over Biome:** Mature accessibility plugins (`jsx-a11y`)
+- **Next.js over Remix:** Larger ecosystem, more contributors, SST first-class support
+- **Drizzle over Prisma:** Lighter, faster, fewer opinions, better Zod integration
 
 ### MVP-Appropriate Choices
 
-- Aurora + Neon hybrid (prod data in our account, cheap PR previews)
-- CloudWatch + Sentry (free tiers, no vendor lock-in)
-- GitHub Actions (already there, no separate CI service)
-- Twilio SMS (better deliverability, $2.45/mo difference worth it)
-- Skip OTel, X-Ray, Datadog until we have 5+ services
+- **Aurora + Neon hybrid:** Production data in our AWS account, cheap PR previews via Neon branches
+- **CloudWatch + Sentry:** Free tiers, no vendor lock-in, defer DataDog/New Relic until needed
+- **GitHub Actions:** Already there, 2000 free minutes/month, OIDC for AWS
+- **Twilio over SNS:** Better SMS deliverability worth $2.45/month premium
+- **Skip OpenTelemetry, X-Ray, DataDog:** Overkill until we have 5+ services
 
 ---
 
@@ -224,15 +211,16 @@ Monorepo layout, ports & adapters, outbox pattern, API architecture, "Why not X?
 
 ---
 
-## Open Questions
+## Open Technical Questions
 
-(From [CLAUDE.md](../CLAUDE.md) — answer these as we learn more)
+(Answer these as we learn more)
 
-- Which jurisdictions and compliance constraints matter (GDPR/CCPA)?
-- What's the stance on SMS providers (cost vs. deliverability trade-offs)?
-- What level of bridging is acceptable vs broadcast-only?
-- How much data retention do we want by default (auto-expire announcements/logs)?
-- What's our initial "workspace trust" model (vouching, manual approval, or none)?
+- **Compliance:** Which jurisdictions matter for hosting decisions (GDPR/CCPA data residency)?
+- **Database scaling:** At what point do we need to revisit Aurora vs plain RDS?
+- **Multi-region:** If we need EU/Asia deployments, how does that change our Aurora strategy?
+- **Build performance:** Should we benchmark Bun/Deno if toolchain slowness becomes painful?
+
+For product-level open questions, see [@docs/PRODUCT.md](../PRODUCT.md).
 
 ---
 

@@ -118,30 +118,32 @@ export default defineConfig({
 
 ## Mobile Strategy: PWA (MVP)
 
-**Decision:** PWA (Progressive Web App) is the primary mobile experience, not a post-MVP addition.
+**Decision:** PWA (Progressive Web App) is the primary mobile experience.
 
-### Why PWA is MVP (Not Post-MVP)
+See [@docs/PRODUCT.md](../PRODUCT.md) for the product rationale behind PWA-first mobile strategy.
 
-**PWAs are critical for our notification strategy:**
-- Web push notifications are the **primary notification channel** (free, instant, rich content)
-- SMS is only used for signup verification ($0.0079 one-time per volunteer)
-- To receive push notifications, users must install the PWA on their phone
+### Why PWA (Technical)
 
-**Without PWA:**
-- We'd have to use SMS for all notifications ($632/month at scale)
-- Or accept that email-only notifications are too slow for urgent updates
+**Chosen over:** Native apps (React Native, Flutter, native iOS/Android)
 
-**With PWA:**
-- One-time SMS verification gets user to install on phone
-- All future notifications via web push ($0/month)
-- Better UX (rich notifications, deep linking, offline support)
+**Rationale:**
+- **Single codebase:** Same Next.js app serves web and PWA (no separate mobile repo)
+- **Instant updates:** No app store approval, deploy and users get updates immediately
+- **No install friction:** Users can try the app before installing
+- **93% browser support:** iOS 16.4+ and all modern Android browsers support web push
+- **Standard web APIs:** Service Workers, Push API, Web App Manifest (no vendor lock-in)
+
+**Trade-offs:**
+- No access to native APIs (NFC, Bluetooth, advanced camera features)
+- Slightly worse performance than native (acceptable for CRUD app)
+- No app store presence (but PWAs can be submitted to stores if needed)
 
 ### PWA Features (MVP)
 
 **Core features:**
-- **Add to Home Screen:** Native-like icon, full-screen mode
+- **Add to Home Screen:** Native-like icon, full-screen mode (via `display: "standalone"` in manifest)
 - **Web Push Notifications:** Primary notification channel (see [Integrations](./integrations.md))
-- **Service Worker:** Offline support for basic event viewing
+- **Service Worker:** Offline support for basic event viewing, push notification handling
 - **App Manifest:** Proper app metadata, splash screens, theme colors
 
 **Setup:**
@@ -253,45 +255,32 @@ self.addEventListener('fetch', (event) => {
 })
 ```
 
-### User Flow (Signup → PWA Install → Push Enabled)
-
-1. **Desktop RSVP:** User fills out RSVP on desktop
-2. **SMS verification:** "Check your phone for verification link"
-3. **Tap SMS link:** Opens mobile browser
-4. **Verification page:** "RSVP confirmed! Enable notifications:"
-5. **Install prompt:** Browser shows "Add to Home Screen"
-6. **Push permission:** After install, request notification permission
-7. **Done:** User gets all future announcements via push
-
-**Critical:** SMS verification forces the user onto their phone, which is where we need the PWA installed.
-
 ### Browser Support
 
 | Platform | PWA Support | Push Notifications | Notes |
 |----------|-------------|-------------------|-------|
-| **iOS Safari** | ✅ iOS 16.4+ | ✅ iOS 16.4+ | Game changer (March 2023) |
+| **iOS Safari** | ✅ iOS 16.4+ | ✅ iOS 16.4+ | Released March 2023 |
 | **Android Chrome** | ✅ Full | ✅ Full | Since 2015 |
 | **Android Firefox** | ✅ Full | ✅ Full | Since 2016 |
-| **Desktop** | ✅ Full | ✅ Full | Works on all modern browsers |
+| **Desktop** | ✅ Full | ✅ Full | Chrome, Firefox, Edge, Safari |
 
 **Coverage:** 93% of global browsers (as of Jan 2025)
 
 ### Post-MVP PWA Features
 
-- **Offline event details:** Cache full event data for offline viewing
-- **Background sync:** Queue actions (check-in) when offline, sync when online
-- **App shortcuts:** Quick actions from home screen (new announcement, check-in)
-- **Share target:** Share to NewPlatform from other apps
+**Deferred until needed:**
+- **Offline event details:** Cache full event data via IndexedDB for offline viewing
+- **Background sync:** Queue actions (check-in) when offline, sync when online via Background Sync API
+- **App shortcuts:** Quick actions from home screen (new announcement, check-in) via `shortcuts` in manifest
+- **Share target:** Share to NewPlatform from other apps via Web Share Target API
 
-### When to Consider Native Apps
+### When to Migrate to Native Apps
 
-**PWA covers 95% of use cases. Only build native if:**
-- Need NFC for contactless check-in at large events
+**PWA is sufficient for MVP. Only build React Native/native apps if:**
+- Need NFC for contactless check-in at large events (Web NFC API exists but limited browser support)
 - Need Bluetooth mesh networking for areas with poor connectivity
-- iOS Web Push limitations become too restrictive (unlikely, fully supported since iOS 16.4)
-- App store presence becomes important for discovery (but PWA can be submitted to stores too)
-
-**For MVP:** PWA is sufficient. Defer React Native/Expo unless we hit a hard limitation.
+- Need advanced camera features (barcode scanning, AR)
+- App store presence becomes critical for discovery (though PWAs can be submitted to app stores)
 
 ---
 
