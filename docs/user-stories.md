@@ -18,11 +18,6 @@ _Participant_: a subset of activists who don't organize, but will show up to eve
 
 ## Individual Stories
 
-IMPORTANT INSTRUCTIONS:
-
-- Each of these stories should paint a picture of a day in the life of a specific person who uses NewPlatform.
-- Each user story should try to stick to a focused slice of the experience, and be less than 2500 characters.
-
 ### Alice
 
 Alice has never done any sort of activism before in her life. A friend texts Alice, "want to come to this anti-ice protest?" and sends Alice a link. Alice follows that to the event page on newplatform.
@@ -82,3 +77,9 @@ With that massive effort out of the way, he gets one last screen: invite!
 Because he's still on his phone, it shows him a prewritten invite text message with an RSVP link, and lets him use WebShare to share it out to his phone contacts, and on facebook. Because yes, Bob is still using facebook.
 
 Bob goes to sleep happy that he has managed to at provide some minimal activation energy to his friends to get started fighting this damned gravel mine nonsense.
+
+### Cathy
+
+Cathy has participated in community organization in a mid-level role. She hasn't ever started anything, but she has helped others who have started things. Her friend started a community art nonprofit, and Cathy helped promote it to drive participation and attendance. Her partner was on the local community council, and Cathy helped set up both regular meetings and special neighborhood events.
+
+She gets an idea to organize...
